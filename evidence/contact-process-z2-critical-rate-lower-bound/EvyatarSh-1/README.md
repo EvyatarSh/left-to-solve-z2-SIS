@@ -1,154 +1,44 @@
-# A lower bound of 99/250 for the contact process on the square lattice
+# A certified lower bound of 99439/250000 for the square lattice
 
-The recovery rate is one. Each oriented nearest-neighbour edge transmits at rate
-$\lambda$. The bound is for this per-neighbour convention.
+This revision raises the original 0.396 lower bound in this pull request to 0.397756. The recovery rate is one and each infected nearest neighbour contributes λ to the infection rate. This yields 0.397756, compared with 0.397718654952 in [PR 369](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/369). The exact threshold remains open.
 
-## Replay
+## Reproduction and provenance
 
-Run `python run.py` from this directory with Python 3.12. The replay uses the Python standard library and NumPy. The first line gives the finite window, counts and exact
-integer check. The last line gives the enclosure in the requested JSON format.
-The script includes a compressed seed for its multipliers and reconstructs
-them before verification. It needs neither a network nor an external data file. The optional flag `--dual` prints the expanded integer
-dual as JSON lines before the summary. This produces a large text stream.
-The optional flag `--weights` exports the reconstructed integer multipliers for an independent audit.
+Run `python -I run.py` with Python 3.12, NumPy 2.2.6 and assertions enabled. The last line gives the exact interval. The optional `--expand` flag prints the signed integer generator multipliers before that line. The SHA-256 digest is over little-endian signed 64-bit entries including the empty set at index zero. In a local run Γ was −1569867492907463. Different platforms can propose different vectors. The output interval is conditional on the integer check succeeding on the actual vector.
 
-## From stationarity to a finite problem
+The geometry, family enumeration and 150,000 selected pairs were adapted from TheBeems, PR 369 at commit e049852d6ff053e6c120a1f21a33ee68841c05f2, following [ryouiki](https://github.com/ryouiki/left-to-solve-biology/tree/6bd863a27eac1109d2e0735a1286389e4ae3b6a7), [PR 330](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/330) and [PR 328](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/328). The stationary LP and hit-coordinate approach follow [Cho](https://arxiv.org/abs/2505.13609), [PR 108](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/108) and [PR 194](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/194).
 
-Let $\nu$ be the upper invariant law, obtained by starting with every site
-occupied. The graphical construction gives its translation and square symmetry
-invariance. It dominates every other invariant law by attractiveness. Indeed,
-the process from any invariant law is dominated by the process started full at
-each time. Take the limit on increasing cylinder events. So it suffices to
-show that $\rho=\nu(\eta(0)=1)=0$. Then all sites are empty almost surely,
-and the same holds under every invariant law.
+This version uses a new Anderson-accelerated search at the target itself. It normalizes the signed weights to sum to one, updates each nonsingleton using its residual divided by the outgoing rate and projects out recent residual differences. It rounds the final weights at scale 10^15. The proof checks birth and death coefficients separately before combining them in unbounded integers. It uses only the singleton and union bounds on the final residual.
 
-For a finite set $A$, write $u(A)=\nu(\eta\cap A\ne\varnothing)$, identifying a
-configuration with its occupied sites. In particular $u(\varnothing)=0$.
-Use one variable per orbit under translation, reflection and rotation by
-multiples of 90 degrees. For every nonempty set we have
-$\rho\le u(A)\le |A|\rho$ by inclusion and the union bound.
+## The calculation
 
-Write $A-i=A\setminus\{i\}$ and $A+b=A\cup\{b\}$. At $p/q=99/250$, stationarity
-of the hit indicator gives the integer row
+For a finite set A let u(A) be the probability under the upper invariant measure that some site in A is infected and ρ the singleton value. The event is a union over the sites of A. Thus u is monotone and submodular, u(∅) = 0 and ρ ≤ u(A) ≤ |A|ρ for nonempty A. Symmetry identifies translates, rotations and reflections.
 
-$$
-G_A=q\sum_{i\in A}[u(A-i)-u(A)]
- +p\sum_{i\in A}\sum_{b\sim i,\ b\notin A}[u(A+b)-u(A)]=0.
-$$
+Fix p = 99439, q = 250000. Apply stationarity to the local hit indicator at rate p/q. A loss occurs exactly upon recovery of the unique infected site in A. A gain requires A vacant and the exterior source infected. For each finite A this gives
 
-A recovery affects the indicator exactly when the recovering site was the
-only occupied site of $A$. An incoming arrow affects it when $A$ was vacant
-and the exterior endpoint occupied. Thus the sum counts edges, even when two
-or more arrows have the same exterior endpoint. It is legitimate to apply the
-generator because the hit indicator is a bounded local function with only
-finitely many relevant clocks.
+    0 = q Σ_{x∈A} [u(A−x) − u(A)]
+        + p Σ_{x∈A, y∉A, x∼y} [u(A+y) − u(A)].
 
-For distinct $i,j$ in $B$, the two rows
+The second sum counts directed edges with multiplicity. Linear combination with the signed weights produced by propose gives zero. The verifier generates all terms directly. Call a class exterior if it occurs in a birth but has no generator row. For each such X choose subsets A and B with union X. For coefficient z use
 
-$$
-M_{B,i}=u(B)-u(B-i)\ge0,
-\qquad
-P_{B,i,j}=u(B-i)+u(B-j)-u(B-i-j)-u(B)\ge0
-$$
+    z u(X) ≤ z u(A) + max(z,0) [u(B) − u(A∩B)].
 
-are probabilities. They are the events that the occupied sites of $B$ are
-exactly $\{i\}$ and exactly $\{i,j\}$, respectively. In particular, applying
-a P row keeps the overlap term with a minus sign.
+For negative z this is monotonicity. For positive z this is submodularity. In the one-legal-deletion case A = X−x. B is a prefix in order of distance from x containing x. The prefix is shortened until B belongs to the family. The intersection is B−x. If there are two legal deletions, use a longest legal pair unless the input specifies a different legal pair. The choice affects the margin only.
 
-The finite LP can be read as maximizing $\rho$ over normalized, nonnegative
-cylinder probabilities on $\{0,\ldots,10\}^2$, with orbit equalities for
-the hit probabilities and the G rows listed by the program. Every set used
-fits there after translation. Different generator terms can be translated
-separately because they are expectations. No periodic boundary is imposed.
-One can equivalently use the weaker LP consisting only of the displayed
-hit-probability constraints, $0\le\rho\le1$, $u(\varnothing)=0$ and
-$u(\{0\})=\rho$. All the inequalities used are explicit nonnegative sums
-of cylinder probabilities. The all-empty law attains zero.
+After these substitutions write r(A) for the resulting coefficient. Discard the empty set. Substitution of the elementary singleton bounds gives
 
-## The exact dual
+    0 ≤ Σ r(A) u(A) ≤ ρ Σ max(r(A), |A|r(A))
+      = Γ ρ,
 
-Start with $\sum_A w_A G_A=0$. The weights $w_A$ are signed integers since
-the generator rows are equalities. Maintain its coefficient dictionary R.
-For each exterior set B, meaning an orbit without a generator weight, remove
-its coefficient $z$ in decreasing order of cardinality.
+where the computed Γ must be strictly negative.
 
-* If $z<0$, add $(-z)M_{B,i}$. This replaces $z u(B)$ by $z u(B-i)$.
-* If $z>0$, add P rows with nonnegative integer coefficients totalling $z$.
-  For each coefficient $t$ this replaces $t u(B)$ by
-  $t[u(B-i)+u(B-j)-u(B-i-j)]$.
-* If $z=0$, simply remove the entry.
-
-Each replacement increases the expression weakly, so the result is
-nonnegative. The procedure always passes terms to smaller sets. The program
-checks all required subset lookups. With final coefficients $r_A$, put
-$L=\sum_{r_A<0}r_A$ and $U=\sum_{r_A>0}|A|r_A$. Then
-
-$$
-0\le\sum_A r_A u(A)\le (L+U)\rho.
-$$
-
-The program reports the two sums and their sum `gamma`. It raises an error
-unless `gamma` is strictly negative. For a successful replay, set
-$C=-(L+U)>0$. Adding the appropriate multiples of the lower and upper
-box constraints yields the nonnegative expression $-C\rho$. Dividing by
-$C$ gives a rational dual certificate of $\rho\le0$. Monotonicity in
-the rate gives $\lambda_c(\mathbb Z^2)\ge99/250$.
-
-There is also a direct survival interpretation. In the common graphical
-construction, take $u(A)$ to be the probability of survival from A.
-Additivity and finiteness of A make it the union probability of survival
-from its singleton seeds. The same G rows follow by conditioning on the
-first state change. All the inequalities therefore apply unchanged.
-
-## Encoding and error analysis
-
-A point $(x,y)$ is bit $11x+y$ in a nonnegative integer mask. Shift the
-minimum of each coordinate to zero and minimize the mask over the eight
-square symmetries. The embedded Base85 / XZ block stores a sequence of positive little-endian
-64-bit mask differences followed by signed 32-bit approximations to the
-generator multipliers. NumPy performs 24 deterministic residual corrections
-to propose a higher-precision vector and rounds it to signed integers.
-The search output can vary with numerical arithmetic. Every replay rebuilds
-the certificate from those integers, checks the choices of positivity rows,
-and checks the strict sign with unbounded Python integers. A bad proposal
-fails to certify an interval. The certified conclusion is independent of any
-floating-point error bound.
-
-For the expanded stream, site indices start at zero in order of increasing
-set-bit position. A G record gives mask and signed multiplier. An M record
-gives mask, one site index and multiplier. A P record gives mask, two indices
-and multiplier. L and U records give mask and multiplier for the respective
-lower and upper box inequalities above. The window, rate and verification
-statistics follow. In default mode the dual is encoded by the reconstructed weights
-and the deterministic expansion rules. Exporting it is optional.
-
-The choice of pairs, tie breaking and the numerical procedure that proposed
-the multipliers do not enter the soundness argument. In particular the
-integer division with remainder in the tie rule preserves the exact sum.
-All rounding used to create the weights is covered by the residual L and U.
-The upper endpoint 2 follows separately by restricting to a coordinate line
-and using the classical one-dimensional upper bound of Holley and Liggett.
-
-## References and prior work
-
-* R. Durrett, [Two Fundamental Models](https://sites.math.duke.edu/~rtd/PASTA/IPSch2.pdf), for the graphical construction and upper invariant law.
-* R. Holley and T. Liggett, [The Survival of Contact Processes](https://doi.org/10.1214/aop/1176995567), Ann. Probab. 6 (1978), 198–206.
-* [Cho, arXiv:2505.13609](https://arxiv.org/abs/2505.13609), for the invariant-measure LP approach.
-* The descriptions of [contribution 108](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/108) and [contribution 194](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/194) motivated the hit-probability coordinates, residual bound and connected shape families. The present search and verifiers were written separately.
-* [Problem and verification contract](https://lefttosolve.com/biology/p/contact-process-z2-critical-rate-lower-bound).
+Thus ρ is zero. Countability makes the upper invariant law concentrated on the all-vacant state. This law, obtained from full occupancy, is invariant under lattice symmetries and dominates all invariant measures by attractiveness. Monotonicity of the upper invariant law in λ gives the lower bound. For the upper endpoint restrict to a coordinate line and use the classical [Holley–Liggett bound](https://doi.org/10.1214/aop/1176995567).
 
 
-## Scope and Lean formalization
+## Finite LP and error analysis
 
-This is an independent certificate at 0.396. The stronger bounds in
-[#330](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/330)
-and [#369](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/369)
-are relevant comparisons. The claimed lower endpoint clears the problem's
-stated 0.362 target. The exact critical rate remains open.
+The LP may use nonnegative normalized cylinder probabilities on a 13 by 13 square with symmetry equalities on translated hit events, the displayed generator equations, and objective ρ. Every term fits after translation. Monotonicity, submodularity and the singleton bounds are nonnegative sums of cylinder probabilities. Moving the residual to the singleton and dividing by −Γ yields a rational dual proof of ρ ≤ 0.
 
-The original, larger certificate for this same lower bound was also checked
-in a separate Lean 4.19 formalization of finite-seed extinction and the
-continuous-time threshold. Its theorem is `Contact.square_lattice_bound`.
-The large computation in that formalization uses `native_decide`, which
-adds `Lean.ofReduceBool` to its axiom report. The certified-computation
-submission is checked by the integer replay described above.
+Grow connected shapes through 13 sites. At sizes 11, 12, 13 the caps on the sum of coordinate spans and on Manhattan diameter are respectively (10,9), (9,7), (8,6). Close under deletion. Sort first by size then by the least tight rectangle code under square symmetries. The width is stored above bit 55 and the low bits encode occupancy row by row. Width plus height never exceeds 13, so at most 42 occupancy bits are needed. All pair choices are reconstructed from cell indices and checked against the family. The program rebuilds all 1,918,157 nonempty generator classes and 9,662,566 exterior classes.
+
+Each generator has at most 13 deaths and 52 directed outward edges. Each death gives two terms. Each birth gives the diagonal and at most three replacement terms. Thus the absolute sums for the two separate arrays are bounded by 26 and 208 times the total absolute multiplier mass, respectively. The program checks the larger bound is below 2^63. No signed partial sum can overflow. The final multiplications by p and q and summation use Python integers. Floating point enters the search only. Failure to obtain a negative total raises an error before an interval is printed.
